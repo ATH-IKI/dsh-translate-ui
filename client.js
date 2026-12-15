@@ -655,7 +655,7 @@ window.__ModuleLoader__.load({
             }
           }
           return (
-            tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'global') + ' ' + revertStat +
+            tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'on') + ' ' + revertStat +
             ' hosts=' + hosts.length + ' txt=' + txt + ' cjk=' + cjk + ' lat=' + lat +
             ' polFor=' + pol + ' ej="' + ej + '"'
           );
