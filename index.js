@@ -110,6 +110,15 @@ export function apply(ctx) {
           return;
         }
         const body = JSON.parse((await readBody(request, 4 * 1024 * 1024)) || '{}');
+        if (typeof body.probe === 'string' && body.probe.length > 0 && body.probe.length <= 12000) {
+          // autocalibracion: el client nos manda la estructura del nav que ve
+          try {
+            writeFileSync(path.join(DATA_DIR, 'probe.html'), body.probe, 'utf8');
+            log(logger, 'info', 'probe de calibracion guardado (' + body.probe.length + ' chars)');
+          } catch {
+            /* disco terco */
+          }
+        }
         let cacheDirty = false;
         let added = 0;
         if (body.settings && typeof body.settings === 'object') {

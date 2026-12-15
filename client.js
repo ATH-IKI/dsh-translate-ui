@@ -455,6 +455,66 @@ window.__ModuleLoader__.load({
      * API de consola + arranque
      * ------------------------------------------------------------------ */
 
+    /* ------------------------------------------------------------------ *
+     * Autocalibracion: el caza-nav. Cuando detecta que un modal esta abierto
+     * (Configuracion), identifica la columna de botones del nav y manda su
+     * estructura al server (probe.html) para calibrar los pills sin DevTools.
+     * ------------------------------------------------------------------ */
+
+    let huntedAt = 0;
+    function huntReport(force) {
+      const btns = [];
+      for (const b of document.querySelectorAll('button')) {
+        const r = b.getBoundingClientRect();
+        const t = (b.textContent || '').trim();
+        if (r.width > 60 && r.height > 14 && r.height < 64 && r.left >= 0 && r.left < 420 && t.length > 1 && t.length < 40) btns.push(b);
+      }
+      if (btns.length < 3) return 'sin candidatos de nav (' + btns.length + ')';
+      let best = null;
+      let bestN = 0;
+      for (const b of btns) {
+        let p = b.parentElement;
+        let depth = 0;
+        while (p && depth < 7) {
+          const r = p.getBoundingClientRect();
+          if (r.width > 100 && r.width <= 440 && r.height > 60) {
+            let n = 0;
+            for (const q of btns) if (p.contains(q)) n++;
+            if (n > bestN) {
+              bestN = n;
+              best = p;
+            }
+          }
+          p = p.parentElement;
+          depth++;
+        }
+      }
+      if (!best || bestN < 3) return 'sin columna ganadora';
+      if (!force && !best.closest('[role="dialog"], [aria-modal="true"]')) return 'columna fuera de modal: ignoro';
+      const inside = btns.filter((b) => best.contains(b));
+      const html =
+        '[col ' + bestN + ' btns | cls=' + String(best.className).slice(0, 120) + ' | tags=' +
+        inside.map((b) => JSON.stringify((b.textContent || '').trim().slice(0, 28))).join(',') + ']\n' +
+        best.outerHTML.slice(0, 11000);
+      try {
+        fetch(BRIDGE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ probe: html }) }).catch(() => {});
+      } catch {
+        /* sin bridge: nada que reportar */
+      }
+      huntedAt = Date.now();
+      return 'columna de ' + bestN + ' botones enviada al server (' + String(best.className).slice(0, 60) + ')';
+    }
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (Date.now() - huntedAt < 120000) return;
+        const t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('[role="dialog"], [aria-modal="true"]')) setTimeout(huntReport, 600);
+      },
+      true,
+    );
+
     window.dshTranslate = {
       status() {
         return {
@@ -500,6 +560,9 @@ window.__ModuleLoader__.load({
         pushPlugins();
         doneClear();
         return 'Plugin «' + key + '»: ' + (plugins.get(key) || 'global');
+      },
+      hunt() {
+        return huntReport(true);
       },
       clear() {
         cache.clear();
