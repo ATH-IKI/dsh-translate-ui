@@ -320,7 +320,10 @@ window.__ModuleLoader__.load({
       }
       const src = detectFor(current, node.parentElement);
       if (!src) {
-        done.add(node);
+        // Solo marcamos 'procesado' si la politica fue CONCLUYENTE (hay host).
+        // Latin sin host es inconcluso: si el panel se marca despues, el nodo
+        // sigue vivo y el proximo barrido lo traduce (veneno de done).
+        if (node.parentElement && node.parentElement.closest('[data-dshtr-plugin]')) done.add(node);
         return;
       }
       pending.add(node);
@@ -426,10 +429,7 @@ window.__ModuleLoader__.load({
         let node;
         while ((node = walker.nextNode())) {
           if (node.nodeType === 3) {
-            if (!done.has(node)) {
-              done.add(node);
-              applyToNode(node);
-            }
+            if (!done.has(node)) applyToNode(node); // applyToNode decide quien queda 'procesado'
           } else if (node.nodeType === 1) {
             sweepAttributes(node);
           }
@@ -915,7 +915,10 @@ window.__ModuleLoader__.load({
         // fallan transitoriamente durante los re-renders del plugin, y esa
         // muerte de marcador dejaba el OFF sin escudo (retraduccion zombie).
         // El unico que se desmarca es el propio nav (rama de arriba).
-        if (key && w >= navW * 1.5 && meat) child.setAttribute('data-dshtr-plugin', key);
+        if (key && w >= navW * 1.5 && meat && child.getAttribute('data-dshtr-plugin') !== key) {
+          child.setAttribute('data-dshtr-plugin', key);
+          scheduleSweep(100); // el re-marcado cambio politicas: barrido pronto
+        }
       }
       scopeReport(
         'key=' + (key || '(inactivo)') +
@@ -1022,6 +1025,11 @@ window.__ModuleLoader__.load({
         /* sin server: localStorage manda, todo sigue igual que en v0.1 */
       }
       start();
+      // Latido de consistencia eventual: marcadores, pastillas y nodos con
+      // politica inconclusa se re-evaluan siempre, haya o no mutaciones.
+      setInterval(() => {
+        if (settings.on) scheduleSweep(0);
+      }, 5000);
     })();
 
     return { NS };

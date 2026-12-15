@@ -43,3 +43,11 @@ Nodos nuevos cada 100ms con una frase marcada esperando traduccion. El
 debounce puro del barrido se re-programaba eternamente: v0.4.2 FAIL en
 tormenta / PASS al cesar. v0.4.3 (antidepresion, max 2s sin barrido): 2/2 PASS.
 
+
+## Escenario 5 (lab5.test.js): veneno de done (marcado tardio)
+
+Ingles visitado por el walker antes de existir el host marcado: el walker lo
+marcaba procesado para siempre y el ON nunca lo traducia (boton no hace nada).
+v0.4.3 FAIL / v0.4.4 PASS: el walker ya no quema; done solo con politica concluyente,
+marcado solo si cambia (+barrido), y latido de 5s como red de consistencia.
+
