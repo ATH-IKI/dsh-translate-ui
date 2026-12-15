@@ -657,8 +657,10 @@ window.__ModuleLoader__.load({
           let txt = 0;
           let cjk = 0;
           let lat = 0;
+          let memo = 0;
           let pol = 'n/a';
           let ej = '';
+          let ejn = 0;
           for (const h of hosts) {
             const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
             for (let n = tw.nextNode(); n; n = tw.nextNode()) {
@@ -667,14 +669,18 @@ window.__ModuleLoader__.load({
               txt++;
               if (CJK_RE.test(v)) cjk++;
               else if (/[A-Za-z]{3}/.test(v)) lat++;
-              if (!ej) ej = v.slice(0, 30);
+              if (nodeMemo.has(n)) memo++;
+              if (ejn < 3 && v.length > 3) {
+                ejn++;
+                ej += ' | ' + v.slice(0, 22);
+              }
               if (pol === 'n/a') pol = String(policyFor(n.parentElement));
             }
           }
           return (
             tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'on') + ' ' + revertStat +
-            ' hosts=' + hosts.length + ' txt=' + txt + ' cjk=' + cjk + ' lat=' + lat +
-            ' polFor=' + pol + ' ej="' + ej + '"'
+            ' hosts=' + hosts.length + ' txt=' + txt + ' memo=' + memo + ' cjk=' + cjk + ' lat=' + lat +
+            ' polFor=' + pol + ' ej="' + ej.slice(1) + '"'
           );
         } catch (e) {
           return tag + ' err ' + String(e).slice(0, 80);
