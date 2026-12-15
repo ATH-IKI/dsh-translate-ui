@@ -445,6 +445,8 @@ window.__ModuleLoader__.load({
       for (const m of mutations) {
         if (m.type === 'characterData') {
           const node = m.target;
+          const memo = nodeMemo.get(node);
+          if (memo && (node.nodeValue || '') === memo.out) continue; // escritura nuestra: no borrar el memo
           if (done.has(node)) {
             // React pudo restaurar el original: reevaluar
             done.delete(node);
