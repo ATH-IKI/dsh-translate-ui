@@ -490,10 +490,10 @@ window.__ModuleLoader__.load({
         }
       }
       if (!best || bestN < 3) return 'sin columna ganadora';
-      if (!force && !best.closest('[role="dialog"], [aria-modal="true"]')) return 'columna fuera de modal: ignoro';
       const inside = btns.filter((b) => best.contains(b));
       const html =
-        '[col ' + bestN + ' btns | cls=' + String(best.className).slice(0, 120) + ' | tags=' +
+        '[col ' + bestN + ' btns | modal=' + (best.closest('[role="dialog"], [aria-modal="true"]') ? 'si' : 'no') +
+        ' | cls=' + String(best.className).slice(0, 120) + ' | tags=' +
         inside.map((b) => JSON.stringify((b.textContent || '').trim().slice(0, 28))).join(',') + ']\n' +
         best.outerHTML.slice(0, 11000);
       try {
@@ -504,16 +504,21 @@ window.__ModuleLoader__.load({
       huntedAt = Date.now();
       return 'columna de ' + bestN + ' botones enviada al server (' + String(best.className).slice(0, 60) + ')';
     }
+    // El modal oficial es discreto (sin role=dialog): cazamos a pelo. El server
+    // guarda TODAS las sondas en un log y yo elijo en disco la que es nav de
+    // Configuracion (la que trae los ids/etiquetas de secciones reales).
     document.addEventListener(
       'click',
-      (e) => {
-        if (Date.now() - huntedAt < 120000) return;
-        const t = e.target;
-        if (!t || !t.closest) return;
-        if (t.closest('[role="dialog"], [aria-modal="true"]')) setTimeout(huntReport, 600);
+      () => {
+        if (Date.now() - huntedAt < 90000) return;
+        setTimeout(huntReport, 500);
       },
       true,
     );
+    setInterval(() => {
+      if (Date.now() - huntedAt < 40000) return;
+      huntReport(true);
+    }, 15000);
 
     window.dshTranslate = {
       status() {

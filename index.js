@@ -13,7 +13,7 @@
 // Cero dependencias, cero HMR desde los handlers (lección dsh-market-es v2.0.4),
 // escrituras atomicas con .tmp+rename y limites duros en el POST para que un
 // cliente malito no infle la caché.
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -113,7 +113,15 @@ export function apply(ctx) {
         if (typeof body.probe === 'string' && body.probe.length > 0 && body.probe.length <= 12000) {
           // autocalibracion: el client nos manda la estructura del nav que ve
           try {
-            writeFileSync(path.join(DATA_DIR, 'probe.html'), body.probe, 'utf8');
+            const latest = path.join(DATA_DIR, 'probe.html');
+            writeFileSync(latest, body.probe, 'utf8');
+            const logFile = path.join(DATA_DIR, 'probe-log.jsonl');
+            try {
+              if (existsSync(logFile) && statSync(logFile).size > 400000) writeFileSync(logFile, '');
+            } catch {
+              /* stat terco */
+            }
+            appendFileSync(logFile, JSON.stringify({ t: new Date().toISOString(), probe: body.probe }) + '\n', 'utf8');
             log(logger, 'info', 'probe de calibracion guardado (' + body.probe.length + ' chars)');
           } catch {
             /* disco terco */
