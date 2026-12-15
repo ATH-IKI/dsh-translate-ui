@@ -135,6 +135,22 @@ export function apply(ctx) {
             /* idem */
           }
         }
+        if (typeof body.revreport === 'string' && body.revreport.length > 0 && body.revreport.length <= 2000) {
+          try {
+            const f = path.join(DATA_DIR, 'rev-report.txt');
+            let old = '';
+            try {
+              old = readFileSync(f, 'utf8');
+              if (old.length > 20000) old = old.slice(-15000);
+            } catch {
+              /* primera vez */
+            }
+            writeFileSync(f, old + new Date().toISOString() + ' ' + body.revreport + '\n', 'utf8');
+            log(logger, 'info', 'revreport guardado');
+          } catch {
+            /* disco terco */
+          }
+        }
         let cacheDirty = false;
         let added = 0;
         if (body.settings && typeof body.settings === 'object') {

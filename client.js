@@ -601,12 +601,17 @@ window.__ModuleLoader__.load({
     // Restaura TODO texto traducido a su original (el original vive en
     // nodeMemo.src). Cualquier cambio de politica —pastilla o consola— pasa
     // por aqui: revert real-time y el sweep re-decide con la verdad nueva.
+    let revertStat = '';
     function revertAll() {
+      let rn = 0;
       try {
         const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let n = tw.nextNode(); n; n = tw.nextNode()) {
           const memo = nodeMemo.get(n);
-          if (memo && (n.nodeValue || '') === memo.out) n.nodeValue = memo.src;
+          if (memo && (n.nodeValue || '') === memo.out) {
+            n.nodeValue = memo.src;
+            rn++;
+          }
           nodeMemo.delete(n);
         }
         const ew = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
@@ -614,13 +619,63 @@ window.__ModuleLoader__.load({
           const m = attrMemo.get(el);
           if (!m) continue;
           for (const attr of Object.keys(m)) {
-            if (el.getAttribute(attr) === m[attr].out) el.setAttribute(attr, m[attr].src);
+            if (el.getAttribute(attr) === m[attr].out) {
+              el.setAttribute(attr, m[attr].src);
+              rn++;
+            }
             delete m[attr];
           }
         }
       } catch {
         /* restauracion best-effort: el sweep ordena */
       }
+      revertStat = 'rev=' + rn;
+    }
+    // Caja negra del clic de pastilla: instantaneas T0 y T+3s del alcance,
+    // el server las anexa a rev-report.txt. Cifras = verdad, no fotos.
+    function revDiag(key) {
+      const build = (tag) => {
+        try {
+          const hosts = document.querySelectorAll('[data-dshtr-plugin="' + key + '"]');
+          let txt = 0;
+          let cjk = 0;
+          let lat = 0;
+          let pol = 'n/a';
+          let ej = '';
+          for (const h of hosts) {
+            const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+            for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+              const v = (n.nodeValue || '').trim();
+              if (v.length < 2) continue;
+              txt++;
+              if (CJK_RE.test(v)) cjk++;
+              else if (/[A-Za-z]{3}/.test(v)) lat++;
+              if (!ej) ej = v.slice(0, 30);
+              if (pol === 'n/a') pol = String(policyFor(n.parentElement));
+            }
+          }
+          return (
+            tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'global') + ' ' + revertStat +
+            ' hosts=' + hosts.length + ' txt=' + txt + ' cjk=' + cjk + ' lat=' + lat +
+            ' polFor=' + pol + ' ej="' + ej + '"'
+          );
+        } catch (e) {
+          return tag + ' err ' + String(e).slice(0, 80);
+        }
+      };
+      const send = (msg) => {
+        try {
+          fetch(BRIDGE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ revreport: msg.slice(0, 1500) }),
+          }).catch(() => {});
+        } catch {
+          /* sin bridge */
+        }
+      };
+      send(build('T0'));
+      setTimeout(() => send(build('T3s')), 3000);
     }
     function doneClear() {
       // revert completo + reevaluacion total de todo lo visible
@@ -732,6 +787,7 @@ window.__ModuleLoader__.load({
         else plugins.delete(key);
         pushPlugins();
         doneClear();
+        revDiag(key);
         paint();
       });
       navEl.appendChild(pill);
