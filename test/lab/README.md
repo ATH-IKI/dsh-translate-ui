@@ -1,0 +1,23 @@
+# Regression Lab (Chromium real, sin red)
+
+Prueba E2E del revert del traductor sin tocar la app de nadie. Caza condiciones de
+carrera y bugs de memo que la inspeccion de codigo no ve.
+
+1. Copia el binario a probar al lab con numero de version:
+   `Copy-Item client.js test\lab\client10.js`
+2. Abre `test/lab/lab.html?v=10` en Chrome (o `agent-browser open file:///...`).
+   El `?v=` elige el binario `clientN.js`.
+3. Inyecta la prueba y lee el resultado:
+   `agent-browser eval "(function(){var s=document.createElement('script');s.src='lab.test.js';document.body.appendChild(s);return 'go';})()"`
+   ... esperar ~12 s ... `agent-browser eval "window.__T"`
+
+El stub de fetch imita el JSON de gtx con un diccionario fijo; todo lo demas
+(MutationObserver, memos, drain, revertAll, politicas) es el client.js real.
+
+Linea base historica:
+
+| version | OFF-restaura | nota |
+| ------- | ------------ | ---- |
+| v0.3.8  | FAIL (persiste el ES) | el observer borraba el nodeMemo en nuestras propias escrituras |
+| v0.3.9  | FAIL (escribe `zh`)   | memo guardaba src=codigo de idioma, no el texto original |
+| v0.4.0  | ALL PASS              | memo={src:texto, lang, out}; guard de escritura propia |

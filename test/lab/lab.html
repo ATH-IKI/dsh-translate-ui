@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>trtest</title></head>
+<body>
+<div id="stage"></div>
+<script>
+window.__ModuleLoader__ = {
+  load: function (m) {
+    try { m.factory(function () { return {}; }); }
+    catch (e) { window.__bootError = String((e && e.stack) || e); }
+  },
+};
+// Stub de motor: sin red en el lab. Devuelve gtx JSON con diccionario fijo.
+var FAKE = { '表情包图库管理工具': 'Galeria de stickers', 'Theme style': 'Estilo del tema' };
+var realFetch = window.fetch;
+window.fetch = function (u, o) {
+  var url = String((u && u.url) || u);
+  try {
+    if (url.indexOf('translate_a/single') > -1) {
+      var m = /[?&]q=([^&]*)/.exec(url);
+      var q = decodeURIComponent(m[1].replace(/\+/g, ' '));
+      var es = FAKE[q] || 'ZZ' + q.length + 'ZZ';
+      return Promise.resolve(new Response(JSON.stringify([[[es, q, null, null, 10]], null, 'zh-CN']), { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    if (url.indexOf('microsofttranslator') > -1 || url.indexOf('translate/auth') > -1 || url.indexOf('mymemory') > -1) {
+      return Promise.resolve(new Response('{"stub":1}', { status: 599 }));
+    }
+  } catch (e) { window.__stubErr = String(e); }
+  return realFetch.apply(this, arguments);
+};
+</script>
+<script>
+(function () {
+  var v = new URLSearchParams(location.search).get('v') || '9';
+  document.write('<scr' + 'ipt src="client' + v + '.js"></scr' + 'ipt>');
+})();
+</script>
+</body>
+</html>

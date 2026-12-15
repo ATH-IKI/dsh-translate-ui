@@ -310,7 +310,7 @@ window.__ModuleLoader__.load({
       const current = node.nodeValue || '';
       const memo = nodeMemo.get(node);
       if (memo && current === memo.out) return; // texto nuestro: nada que hacer
-      if (memo && current === memo.src && cache.has(memo.src + '|' + current)) {
+      if (memo && current === memo.src && cache.has(memo.lang + '|' + current)) {
         node.nodeValue = memo.out; // re-render: reaplicar sin red
         return;
       }
@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
           if (gen !== drainGen) return; // politica cambio durante el await: no aterrizar
           if (out && out !== text && el.getAttribute(attr) === text) {
             const m = attrMemo.get(el) || {};
-            m[attr] = { src, out };
+            m[attr] = { src: text, lang: src, out };
             attrMemo.set(el, m);
             el.setAttribute(attr, out);
           }
@@ -367,7 +367,7 @@ window.__ModuleLoader__.load({
           const out = await translateText(text, src);
           if (gen !== drainGen) return; // nos revertieron mientras esperabamos: no aterrizar zombie
           if (out && out !== text && (node.nodeValue || '') === text) {
-            nodeMemo.set(node, { src, out });
+            nodeMemo.set(node, { src: text, lang: src, out });
             node.nodeValue = out;
           }
         } catch {
