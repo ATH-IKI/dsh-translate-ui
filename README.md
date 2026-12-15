@@ -31,9 +31,10 @@ esto cubre a los que aún no tienen español (o inglés).
 
 En la barra lateral de **Configuración**, cada sección de plugin **descargado** (Claude
 Style, Stickers, y los que vengan) carga una mini-pastilla **ES** junto a su nombre —
-las secciones nativas de la app no la llevan. Da clic para ciclar la política de ese
-plugin: **global** (sin pintar) → **ON** (azul: también se traduce su
-inglés) → **OFF** (gris: intocable; restaura los textos originales al momento) → global.
+las secciones nativas de la app no la llevan. Es un interruptor de dos estados:
+**ON** (azul, por defecto: se traduce todo el plugin, inglés incluido) ⇄ **OFF**
+(gris: intocable; restaura los textos originales al momento). El switch maestro
+(botón flotante) también restaura los originales al apagarse.
 La política se sincroniza con el server
 (`state.json`) y sobrevive a reinicios; se aplica solo al panel de contenido de esa
 sección (la barra lateral queda fuera), nunca a otros plugins. Nuevas secciones de futuros plugins
