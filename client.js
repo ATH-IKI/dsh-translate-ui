@@ -464,10 +464,18 @@ window.__ModuleLoader__.load({
     let huntedAt = 0;
     function huntReport(force) {
       const btns = [];
+      const edge = window.innerWidth * 0.55;
       for (const b of document.querySelectorAll('button')) {
         const r = b.getBoundingClientRect();
         const t = (b.textContent || '').trim();
-        if (r.width > 60 && r.height > 14 && r.height < 64 && r.left >= 0 && r.left < 420 && t.length > 1 && t.length < 40) btns.push(b);
+        if (r.width > 60 && r.height > 14 && r.height < 64 && r.left >= 0 && r.left < edge && t.length > 1 && t.length < 40) {
+          // Visibilidad real: si otro panel (modal) tapa al boton, no cuenta.
+          // Asi el rail lateral de sesiones pierde cuando Configuracion abre.
+          const cx = Math.round(r.left + Math.min(r.width / 2, 30));
+          const cy = Math.round(r.top + r.height / 2);
+          const top = document.elementFromPoint(cx, cy);
+          if (top && (b === top || b.contains(top))) btns.push(b);
+        }
       }
       if (btns.length < 3) return 'sin candidatos de nav (' + btns.length + ')';
       let best = null;
