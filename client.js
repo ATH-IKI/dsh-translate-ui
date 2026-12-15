@@ -817,6 +817,7 @@ window.__ModuleLoader__.load({
 
     function plantPills() {
       try {
+        syncFab();
         for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) {
           for (const btn of list.querySelectorAll(':scope > button')) {
             let key = btn.dataset.dshtrNavKey;
@@ -926,6 +927,7 @@ window.__ModuleLoader__.load({
      * Pastilla flotante ON/OFF (sin F12) + arranque sincronizado con el server
      * ------------------------------------------------------------------ */
 
+    let fabEl = null;
     function makeFab() {
       try {
         const fab = document.createElement('button');
@@ -953,8 +955,21 @@ window.__ModuleLoader__.load({
         fab.addEventListener('mouseleave', () => (fab.style.opacity = '.88'));
         paint();
         document.body.appendChild(fab);
+        fabEl = fab;
       } catch {
         /* DOM hostil: la API de consola sigue viva */
+      }
+    }
+
+    // La pastilla maestra solo existe dentro de Configuracion (su nav esta
+    // presente): fuera no hay nada visible que gobernar y es ruido visual.
+    // plantPills corre en cada barrido: ahi se sincroniza.
+    function syncFab() {
+      const inside = !!document.querySelector(NAV_LIST_SELECTOR);
+      if (inside && !fabEl) makeFab();
+      else if (!inside && fabEl) {
+        fabEl.remove();
+        fabEl = null;
       }
     }
 
@@ -988,7 +1003,6 @@ window.__ModuleLoader__.load({
         /* sin server: localStorage manda, todo sigue igual que en v0.1 */
       }
       start();
-      makeFab();
     })();
 
     return { NS };
