@@ -1,0 +1,56 @@
+# dsh-translate-ui — «Traductor de plugins»
+
+¿Instalaste un plugin que solo habla chino (o inglés, o japonés) y quieres usarlo en español?
+Este plugin monta un **overlay de traducción** sobre la interfaz de DSH: detecta textos en
+CJK (chino/japonés/coreano) y los sustituye por su traducción al español **sin tocar el código
+del plugin traducido**. Los plugins que ya traen su propio sistema de idiomas siguen igual;
+esto cubre a los que aún no tienen español (o inglés).
+
+## Cómo funciona
+
+- Un `MutationObserver` vigila el DOM: cuando aparece o cambia un texto con caracteres CJK
+  (o inglés, si lo activas), lo envía a traducción y lo reemplaza en su sitio.
+- Motores gratuitos, sin clave, con cadena de respaldo y caché persistente
+  (Microsoft Edge → Google Translate → MyMemory), los mismos de
+  [dsh-market-es](https://github.com/ATH-IKI/dsh-market-es).
+- Es **idempotente**: el texto español ya no coincide con el patrón de origen, así que nunca
+  se retraduce. Si la interfaz se re-renderiza, el original se reaplica desde caché sin
+  volver a la red.
+- Respeta `script`, `style`, `textarea`, `pre`, `code` y `svg` — nunca toca
+  editores de código, terminales ni campos de entrada (solo sus `placeholder`/`title`/`aria-label`).
+  Los menús desplegables nativos (`<select>`) **sí** se traducen: solo cambian las
+  etiquetas visibles de las opciones; el `value` interno del control no se toca.
+
+## Control por consola del navegador (F12)
+
+```js
+dshTranslate.status()               // estado actual y entradas en caché
+dshTranslate.off()                  // desactivar (recarga para ver textos originales)
+dshTranslate.on()                   // reactivar
+dshTranslate.engine('gtx')          // forzar motor: auto | ms | gtx | mymemory
+dshTranslate.includeEnglish(true)   // beta: traducir también texto latino
+dshTranslate.clear()                // vaciar la caché
+```
+
+Por defecto: **activado**, motor `auto`, solo CJK→español.
+
+## Instalación
+
+```
+dsh plugin --profile web add github:ATH-IKI/dsh-translate-ui
+```
+
+(o desde el mercado de la app cuando esté publicado)
+
+## Límites honestos
+
+- Traduce **lo que se muestra**, no el contenido que tú escribes.
+- Traducciones máquina: pueden ser imprecisas en jerga muy técnica.
+- Los textos que se pintan dentro de `<canvas>` o imágenes no son nodos de texto: invisibles.
+
+## Privacidad
+
+Las únicas salidas a internet son las consultas de traducción a los motores públicos.
+No se envía nada más; la caché vive en `localStorage`.
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

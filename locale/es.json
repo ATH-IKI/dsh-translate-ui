@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Traductor de plugins",
+    "description": "Overlay que traduce al español la interfaz de otros plugins sin tocar su código: detecta textos en chino, japonés o coreano (y opcionalmente inglés) y los sustituye mediante motores gratuitos (Microsoft → Google → MyMemory, con caché). Reacciona a los re-renders de la interfaz y es idempotente. Control por consola: dshTranslate.on/off/engine/includeEnglish/clear. Ideal para plugins todavía sin traducción al español."
+  }
+}

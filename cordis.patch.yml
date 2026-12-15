@@ -1,0 +1,6 @@
+# dsh-translate-ui: «Traductor de plugins». La lógica completa vive en la
+# mitad de cliente (client.js), que monta un overlay de traducción sobre el
+# DOM. Esta fila solo monta el paquete para que el cargador lo ejecute.
+- insert:
+    - id: dsh-translate-ui
+      name: 'dsh-translate-ui'

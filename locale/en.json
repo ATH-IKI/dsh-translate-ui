@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin Translator",
+    "description": "Overlay that translates other plugins' interfaces into Spanish without touching their code: detects Chinese, Japanese or Korean text (and optionally English) and replaces it using free engines (Microsoft → Google → MyMemory, cached). Reacts to UI re-renders and is idempotent. Console controls: dshTranslate.on/off/engine/includeEnglish/clear."
+  }
+}
