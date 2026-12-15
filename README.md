@@ -47,7 +47,7 @@ tooltip muestra el tamaño de la caché. Y para power-users, la consola del nave
 
 ```js
 dshTranslate.status()               // estado actual y entradas en caché
-dshTranslate.off()                  // desactivar (recarga para ver textos originales)
+dshTranslate.off()                  // desactivar (restaura los originales al instante)
 dshTranslate.on()                   // reactivar
 dshTranslate.engine('gtx')          // forzar motor: auto | ms | gtx | mymemory
 dshTranslate.includeEnglish(true)   // beta: traducir también texto latino
@@ -55,6 +55,22 @@ dshTranslate.clear()                // vaciar la caché
 ```
 
 Por defecto: **activado**, motor `auto`, solo CJK→español.
+
+## Historial del fix «OFF no restauraba» (v0.3.7 → v0.4.0) 🩺
+
+La queja: apagar la pastilla dejaba el español pegado. Eran **tres** bugs apilados:
+
+1. **v0.3.7 — carrera del drain**: traducciones en vuelo (esperando al motor) aterrizaban
+   *después* del revert. Fix: contador de generación (`drainGen`) + `cancelQueues()`.
+2. **v0.3.9 — el asesino de memos**: el MutationObserver trataba nuestras propias
+   escrituras como re-renders de React y borraba el `nodeMemo` recién creado.
+   Fix: reconocer la escritura propia (`cur === memo.out`).
+3. **v0.4.0 — la capa profunda**: el memo guardaba `src` = **código de idioma** en vez del
+   texto original; `revertAll` «restauraba» literalmente `en`/`zh` en el DOM.
+   Memo ahora `{ src: texto, lang, out }`.
+
+Cada capa tiene regresión automatizada en `test/lab/` (Chromium real, sin red):
+v0.3.8 reproduce la queja, v0.3.9 muestra la basura `zh`, v0.4.0 → 3/3 y 4/4 PASS.
 
 ## Instalación
 
