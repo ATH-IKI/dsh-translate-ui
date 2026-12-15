@@ -281,7 +281,7 @@ window.__ModuleLoader__.load({
      * Overlay del DOM
      * ------------------------------------------------------------------ */
 
-    const done = new WeakSet(); // nodos de texto ya procesados
+    let done = new WeakSet(); // nodos de texto ya procesados (renovable para re-escucha)
     const nodeMemo = new WeakMap(); // nodo -> { src, out }  (para reaplicar tras re-render)
     const attrMemo = new WeakMap(); // elemento -> { attr: { src, out } }
     const pending = new Set(); // nodos de texto esperando traducción
@@ -306,7 +306,7 @@ window.__ModuleLoader__.load({
         done.add(node);
         return;
       }
-      const src = detect(current);
+      const src = detectFor(current, node.parentElement);
       if (!src) {
         done.add(node);
         return;
@@ -596,7 +596,38 @@ window.__ModuleLoader__.load({
 
     function doneClear() {
       // fuerza una reevaluación completa de todo lo visible
+      done = new WeakSet();
       sweep(document.body);
+    }
+
+    // Revierte (y deja re-decidir al sweep) todo lo traducido DENTRO del
+    // alcance de una seccion: los originales viven en nodeMemo.src, asi que
+    // OFF restaura el chino/ingles real y ON lo vuelve a traducir completo.
+    function revertScope(key) {
+      try {
+        const sel = '[data-dshtr-plugin="' + key.replace(/["\\]/g, '') + '"]';
+        for (const host of document.querySelectorAll(sel)) {
+          const tw = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+          for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+            const memo = nodeMemo.get(n);
+            if (memo && (n.nodeValue || '') === memo.out) n.nodeValue = memo.src;
+            done.delete(n);
+            nodeMemo.delete(n);
+          }
+          const ew = document.createTreeWalker(host, NodeFilter.SHOW_ELEMENT);
+          for (let el = ew.nextNode(); el; el = ew.nextNode()) {
+            const m = attrMemo.get(el);
+            if (!m) continue;
+            for (const attr of Object.keys(m)) {
+              if (el.getAttribute(attr) === m[attr].out) el.setAttribute(attr, m[attr].src);
+              delete m[attr];
+            }
+          }
+        }
+      } catch {
+        /* revert best-effort: el sweep ordena */
+      }
+      doneClear();
     }
 
     /* ------------------------------------------------------------------ *
@@ -621,6 +652,10 @@ window.__ModuleLoader__.load({
       branding: 'dsh-brand-studio',
       'agent presets': 'agent-presets',
     };
+
+    // Secciones nativas de la app: sin pastilla (el usuario solo controla
+    // plugins descargados; lo nativo ya se gobierna con el global).
+    const CORE_SECTION_KEYS = new Set(['account', 'general', 'models', 'agent-presets']);
 
     function navKeyFor(btn) {
       const lab = btn.querySelector('[class$="_navLabel"], [class*="navLabel"]') || btn;
@@ -664,8 +699,8 @@ window.__ModuleLoader__.load({
         else if (cur === 'on') plugins.set(key, 'off');
         else plugins.delete(key);
         pushPlugins();
+        revertScope(key);
         paint();
-        doneClear();
       });
       navEl.appendChild(pill);
       paint();
@@ -681,6 +716,7 @@ window.__ModuleLoader__.load({
               if (key.length < 2) continue;
               btn.dataset.dshtrNavKey = key;
             }
+            if (CORE_SECTION_KEYS.has(key)) continue;
             ensurePill(btn, key);
           }
           markActiveScope(list);

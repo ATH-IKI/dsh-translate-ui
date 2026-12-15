@@ -29,12 +29,14 @@ esto cubre a los que aún no tienen español (o inglés).
 
 ## Pastillas por plugin (v0.3.0) 🍭
 
-En la barra lateral de **Configuración**, cada sección (Cuenta, General, Claude Style,
-Stickers…) carga ahora una mini-pastilla **ES** junto a su nombre. Da clic para ciclar la
-política de ese plugin: **global** (sin pintar) → **ON** (azul: también se traduce su
-inglés) → **OFF** (gris: intocable) → global. La política se sincroniza con el server
+En la barra lateral de **Configuración**, cada sección de plugin **descargado** (Claude
+Style, Stickers, y los que vengan) carga una mini-pastilla **ES** junto a su nombre —
+las secciones nativas de la app no la llevan. Da clic para ciclar la política de ese
+plugin: **global** (sin pintar) → **ON** (azul: también se traduce su
+inglés) → **OFF** (gris: intocable; restaura los textos originales al momento) → global.
+La política se sincroniza con el server
 (`state.json`) y sobrevive a reinicios; se aplica solo al panel de contenido de esa
-sección, nunca a la barra ni a otros plugins. Nuevas secciones de futuros plugins
+sección (la barra lateral queda fuera), nunca a otros plugins. Nuevas secciones de futuros plugins
 reciben su pastilla automáticamente. Desde consola: `dshTranslate.plugin('memes', 'on')`.
 
 ## Control
