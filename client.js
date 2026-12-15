@@ -91,7 +91,9 @@ window.__ModuleLoader__.load({
       const host = el && el.closest ? el.closest('[data-dshtr-plugin]') : null;
       if (!host) return null;
       const pol = plugins.get(host.getAttribute('data-dshtr-plugin'));
-      return pol === 'on' ? 'full' : pol === 'off' ? 'never' : null;
+      // Dos estados: 'off' = intocable; lo demas (incluida la ausencia)
+      // = traducir todo el plugin, ingles incluido.
+      return pol === 'off' ? 'never' : 'full';
     };
 
     /* ------------------------------------------------------------------ *
@@ -546,6 +548,7 @@ window.__ModuleLoader__.load({
         writeLS(LS_ON, true);
         pushSettings();
         start();
+        doneClear();
         return 'Traductor activado';
       },
       off() {
@@ -553,7 +556,8 @@ window.__ModuleLoader__.load({
         writeLS(LS_ON, false);
         pushSettings();
         observer.disconnect();
-        return 'Traductor desactivado (recarga para ver los textos originales)';
+        revertAll();
+        return 'Traductor desactivado (originales restaurados al instante)';
       },
       engine(name) {
         if (!ENGINE_ORDER[name]) return 'Motores: auto | ms | gtx | mymemory';
@@ -576,7 +580,7 @@ window.__ModuleLoader__.load({
         else plugins.delete(key);
         pushPlugins();
         doneClear();
-        return 'Plugin «' + key + '»: ' + (plugins.get(key) || 'global');
+        return 'Plugin «' + key + '»: ' + (plugins.get(key) || 'on (por defecto)');
       },
       hunt() {
         return huntReport(true);
@@ -756,11 +760,9 @@ window.__ModuleLoader__.load({
     const pillStyle = (mode) =>
       'margin-left:8px;padding:2px 7px;border-radius:999px;font:700 9px/1.4 system-ui,sans-serif;' +
       'cursor:pointer;vertical-align:middle;letter-spacing:.4px;' +
-      (mode === 'on'
-        ? 'background:var(--dsw-alias-brand-primary, #4f8cc9);color:#fff;border:1px solid transparent;'
-        : mode === 'off'
-          ? 'background:#555a63;color:#ddd;border:1px solid transparent;'
-          : 'background:rgba(255,255,255,.06);color:#9a9aa4;border:1px solid rgba(255,255,255,.18);');
+      (mode === 'off'
+        ? 'background:#555a63;color:#ddd;border:1px solid transparent;'
+        : 'background:var(--dsw-alias-brand-primary, #4f8cc9);color:#fff;border:1px solid transparent;');
 
     function ensurePill(navEl, key) {
       navEl.dataset.dshtrKey = key;
@@ -772,19 +774,16 @@ window.__ModuleLoader__.load({
       pill.setAttribute('data-dsh-no-translate', 'true');
       pill.textContent = 'ES';
       const paint = () => {
-        const mode = plugins.get(key);
+        const mode = plugins.get(key) === 'off' ? 'off' : 'on';
         pill.style.cssText = pillStyle(mode);
         pill.title =
           'Traductor de este plugin: ' +
-          (mode === 'on' ? 'ON (incluye inglés) — clic: OFF' : mode === 'off' ? 'OFF — clic: global' : 'global — clic: ON');
+          (mode === 'on' ? 'ON: se traduce todo, incluye ingles — clic para OFF' : 'OFF: intocable — clic para ON');
       };
       pill.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        const cur = plugins.get(key);
-        if (cur === undefined) plugins.set(key, 'on');
-        else if (cur === 'on') plugins.set(key, 'off');
-        else plugins.delete(key);
+        plugins.set(key, plugins.get(key) === 'off' ? 'on' : 'off');
         pushPlugins();
         doneClear();
         revDiag(key);
