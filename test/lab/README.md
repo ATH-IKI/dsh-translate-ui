@@ -28,3 +28,11 @@ Panel marcado data-dshtr-plugin=claude-style con texto ingles y CJK, clic gris v
 plugin(name,'off') y carrera on->off a 60 ms. v0.3.8: FAIL restaura (basura).
 v0.4.0: 3/3 PASS con originales exactos.
 
+
+## Escenario 3 (lab3.test.js): OFF + re-render React del panel
+
+Modal con nav data-dsh-claude-part + pestana aria-current; tras el OFF se
+reemplaza el panel entero (marcador incluido). v0.4.1: el walker juzga el
+ingles recien restaurado sin escudo y lo re-traduce (zombie). v0.4.2: 3/3
+PASS - plantPills abre el barrido, marcadores pegajosos, guard en el aterrizaje.
+

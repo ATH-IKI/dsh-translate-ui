@@ -331,6 +331,7 @@ window.__ModuleLoader__.load({
       const batch = attrPending.splice(0, 200);
       const runOne = async ({ el, attr, text, src }) => {
         try {
+          if (detectFor(text, el) !== src) return; // la politica mudo: ni llamar al motor
           const out = await translateText(text, src);
           if (gen !== drainGen) return; // politica cambio durante el await: no aterrizar
           if (out && out !== text && el.getAttribute(attr) === text) {
@@ -366,6 +367,12 @@ window.__ModuleLoader__.load({
         try {
           const out = await translateText(text, src);
           if (gen !== drainGen) return; // nos revertieron mientras esperabamos: no aterrizar zombie
+          // El marcador pudo morir en vuelo: si ahora la politica dice nunca,
+          // no aterrizamos la traduccion (quedaria de zombie sobre el original).
+          if (!detectFor(text, node.parentElement)) {
+            done.add(node);
+            continue;
+          }
           if (out && out !== text && (node.nodeValue || '') === text) {
             nodeMemo.set(node, { src: text, lang: src, out });
             node.nodeValue = out;
@@ -411,6 +418,10 @@ window.__ModuleLoader__.load({
       if (!settings.on || sweeping) return;
       sweeping = true;
       try {
+        // El escudo de politicas va PRIMERO: si el panel se re-renderizo y su
+        // marcador murio con el nodo viejo, el walker no debe juzgarlo como
+        // 'full' (fue la retraduccion zombie post-OFF en produccion).
+        plantPills();
         const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
         let node;
         while ((node = walker.nextNode())) {
@@ -423,7 +434,6 @@ window.__ModuleLoader__.load({
             sweepAttributes(node);
           }
         }
-        plantPills();
       } finally {
         sweeping = false;
         scheduleDrain();
@@ -893,12 +903,11 @@ window.__ModuleLoader__.load({
         }
         const w = child.getBoundingClientRect().width;
         const meat = child.querySelector('button, input, select, textarea') || child.textContent.length > 30;
-        if (w >= navW * 1.5 && meat) {
-          if (key) child.setAttribute('data-dshtr-plugin', key);
-          else child.removeAttribute('data-dshtr-plugin');
-        } else {
-          child.removeAttribute('data-dshtr-plugin');
-        }
+        // JAMAS quitamos el marcador a un contenido: aria-current y la geometria
+        // fallan transitoriamente durante los re-renders del plugin, y esa
+        // muerte de marcador dejaba el OFF sin escudo (retraduccion zombie).
+        // El unico que se desmarca es el propio nav (rama de arriba).
+        if (key && w >= navW * 1.5 && meat) child.setAttribute('data-dshtr-plugin', key);
       }
       scopeReport(
         'key=' + (key || '(inactivo)') +
@@ -916,9 +925,11 @@ window.__ModuleLoader__.load({
       (e) => {
         if (!e.target || !e.target.closest) return;
         if (!e.target.closest(NAV_LIST_SELECTOR)) return;
-        setTimeout(() => {
+        const remark = () => {
           for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) markActiveScope(list);
-        }, 80);
+        };
+        setTimeout(remark, 80); // el modal al instante
+        setTimeout(remark, 600); // y tras el re-render async del plugin
       },
       true,
     );
