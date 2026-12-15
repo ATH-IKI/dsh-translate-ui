@@ -127,6 +127,14 @@ export function apply(ctx) {
             /* disco terco */
           }
         }
+        if (typeof body.scopeprobe === 'string' && body.scopeprobe.length > 0 && body.scopeprobe.length <= 4000) {
+          try {
+            writeFileSync(path.join(DATA_DIR, 'scope-probe.txt'), body.scopeprobe, 'utf8');
+            log(logger, 'info', 'scopeprobe guardado');
+          } catch {
+            /* idem */
+          }
+        }
         let cacheDirty = false;
         let added = 0;
         if (body.settings && typeof body.settings === 'object') {

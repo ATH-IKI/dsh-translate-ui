@@ -605,6 +605,9 @@ window.__ModuleLoader__.load({
     // OFF restaura el chino/ingles real y ON lo vuelve a traducir completo.
     function revertScope(key) {
       try {
+        // Re-marcar primero: si React limpio los atributos, el alcance
+        // queda fresco antes de buscar a quien restaurar.
+        for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) markActiveScope(list);
         const sel = '[data-dshtr-plugin="' + key.replace(/["\\]/g, '') + '"]';
         for (const host of document.querySelectorAll(sel)) {
           const tw = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
@@ -735,14 +738,41 @@ window.__ModuleLoader__.load({
       while (n.parentElement && n.parentElement !== body) n = n.parentElement;
       return n;
     }
+    // Autodiagnostico de scope para el dev (el server lo guarda en scope-probe.txt).
+    let scopeLast = '';
+    let scopeLastAt = 0;
+    function scopeReport(info) {
+      const now = Date.now();
+      if (info === scopeLast && now - scopeLastAt < 30000) return;
+      scopeLast = info;
+      scopeLastAt = now;
+      try {
+        fetch(BRIDGE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ scopeprobe: info.slice(0, 2000) }),
+        }).catch(() => {});
+      } catch {
+        /* sin bridge: sin diagnostico */
+      }
+    }
     function markActiveScope(list) {
+      // Subir hasta un contenedor CLARAMENTE mas ancho que el nav: el body
+      // del modal (nav + contenido) mide ~2-3x el nav; la columna propia
+      // del nav mide ~1x y seria un body falso (el bug del revert).
+      const navW = list.getBoundingClientRect().width || 1;
       let body = list.parentElement;
       let hops = 0;
-      while (body && body.children.length < 2 && hops < 4) {
+      while (body && hops < 6) {
+        const w = body.getBoundingClientRect().width;
+        if (w >= navW * 1.8 && body.children.length >= 2) break;
         body = body.parentElement;
         hops++;
       }
-      if (!body || body.children.length < 2) return;
+      if (!body || body.children.length < 2) {
+        scopeReport('sin-body navW=' + Math.round(navW));
+        return;
+      }
       const navCol = navColumnOf(list, body);
       let key = '';
       const cur = list.querySelector('[aria-current="true"]');
@@ -752,6 +782,17 @@ window.__ModuleLoader__.load({
         if (key) child.setAttribute('data-dshtr-plugin', key);
         else child.removeAttribute('data-dshtr-plugin');
       }
+      scopeReport(
+        'key=' + (key || '(inactivo)') +
+        ' body=' + String(body.className).slice(0, 60) + ' w=' + Math.round(body.getBoundingClientRect().width) +
+        ' navCol=' + String(navCol.className).slice(0, 40) +
+        ' marcados=[' +
+        [...body.children]
+          .filter((c) => c !== navCol)
+          .map((c) => c.tagName + '{' + String(c.className).slice(0, 30) + '} w' + Math.round(c.getBoundingClientRect().width))
+          .join(' | ') +
+        ']',
+      );
     }
     document.addEventListener(
       'click',
