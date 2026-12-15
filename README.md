@@ -27,6 +27,16 @@ esto cubre a los que aún no tienen español (o inglés).
   Los menús desplegables nativos (`<select>`) **sí** se traducen: solo cambian las
   etiquetas visibles de las opciones; el `value` interno del control no se toca.
 
+## Pastillas por plugin (v0.3.0) 🍭
+
+En la barra lateral de **Configuración**, cada sección (Cuenta, General, Claude Style,
+Stickers…) carga ahora una mini-pastilla **ES** junto a su nombre. Da clic para ciclar la
+política de ese plugin: **global** (sin pintar) → **ON** (azul: también se traduce su
+inglés) → **OFF** (gris: intocable) → global. La política se sincroniza con el server
+(`state.json`) y sobrevive a reinicios; se aplica solo al panel de contenido de esa
+sección, nunca a la barra ni a otros plugins. Nuevas secciones de futuros plugins
+reciben su pastilla automáticamente. Desde consola: `dshTranslate.plugin('memes', 'on')`.
+
 ## Control
 
 **Pastilla flotante «ES»** (abajo a la derecha, v0.2.0): un clic enciende/apaga; su

@@ -600,12 +600,36 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
-     * Pastillas por plugin (v0.3) — motor listo; falta UN selector:
-     * NAV_ITEM_SELECTOR se calibra cuando llegue el outerHTML de la barra.
-     * Mientras sea null, nada del plantado corre (cero riesgo).
+     * Pastillas por plugin (v0.3) — CALIBRADAS con la sonda del caza-nav:
+     * el nav oficial es div[data-dsh-claude-part="nav-list"] > button y el
+     * label vive en un span class="*_navLabel". La clave se congela en
+     * data-dshtr-nav-key la primera vez para que traducir el label no la
+     * cambie.
      * ------------------------------------------------------------------ */
 
-    const NAV_ITEM_SELECTOR = null; // calibrar con el DOM real de Configuración
+    const NAV_LIST_SELECTOR = '[data-dsh-claude-part="nav-list"]';
+
+    const SECTION_ALIASES = {
+      cuenta: 'account',
+      account: 'account',
+      general: 'general',
+      modelos: 'models',
+      models: 'models',
+      'claude style': 'claude-style',
+      stickers: 'memes',
+      'tarjeta lateral': 'better-sidebar',
+      branding: 'dsh-brand-studio',
+      'agent presets': 'agent-presets',
+    };
+
+    function navKeyFor(btn) {
+      const lab = btn.querySelector('[class$="_navLabel"], [class*="navLabel"]') || btn;
+      const raw = (lab.textContent || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (SECTION_ALIASES[raw]) return SECTION_ALIASES[raw];
+      if (raw.indexOf('ajustes preestablecidos') === 0) return 'agent-presets';
+      const slug = raw.replace(/[^a-z0-9ñ ]/g, '').trim().replace(/\s+/g, '-').slice(0, 48);
+      return slug || 'anon';
+    }
 
     const pillStyle = (mode) =>
       'margin-left:8px;padding:2px 7px;border-radius:999px;font:700 9px/1.4 system-ui,sans-serif;' +
@@ -648,36 +672,59 @@ window.__ModuleLoader__.load({
     }
 
     function plantPills() {
-      if (!NAV_ITEM_SELECTOR) return;
       try {
-        for (const el of document.querySelectorAll(NAV_ITEM_SELECTOR)) {
-          const key = String(el.dataset.dshtrKey || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
-          if (key.length >= 2) ensurePill(el, key);
+        for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) {
+          for (const btn of list.querySelectorAll(':scope > button')) {
+            let key = btn.dataset.dshtrNavKey;
+            if (!key) {
+              key = navKeyFor(btn);
+              if (key.length < 2) continue;
+              btn.dataset.dshtrNavKey = key;
+            }
+            ensurePill(btn, key);
+          }
+          markActiveScope(list);
         }
       } catch {
         /* DOM inesperado: los pills solo son decoración del motor */
       }
     }
 
-    // Marca el panel de contenido actual con la clave del item activo.
-    // SECTION_HOOK devuelve la raiz del panel; calibrar junto al selector.
-    const SECTION_HOOK = null; // function (navEl) => panelRoot | null
-    function markScopeFor(navEl) {
-      if (!SECTION_HOOK || !navEl) return;
-      try {
-        const panel = SECTION_HOOK(navEl);
-        const key = navEl.dataset.dshtrKey;
-        if (panel && key) panel.setAttribute('data-dshtr-plugin', key);
-      } catch {
-        /* sin scope: la politica espera a la siguiente pasada */
+    // Scope del panel: el padre del nav-list es el body del modal; marcamos
+    // todos sus hijos menos la columna del nav con la clave de la seccion
+    // activa (aria-current). La columna del nav queda fuera a proposito:
+    // las etiquetas de marca ("Claude Style") no se tocan.
+    function navColumnOf(list, body) {
+      let n = list;
+      while (n.parentElement && n.parentElement !== body) n = n.parentElement;
+      return n;
+    }
+    function markActiveScope(list) {
+      let body = list.parentElement;
+      let hops = 0;
+      while (body && body.children.length < 2 && hops < 4) {
+        body = body.parentElement;
+        hops++;
+      }
+      if (!body || body.children.length < 2) return;
+      const navCol = navColumnOf(list, body);
+      let key = '';
+      const cur = list.querySelector('[aria-current="true"]');
+      if (cur) key = cur.dataset.dshtrNavKey || '';
+      for (const child of body.children) {
+        if (child === navCol) continue;
+        if (key) child.setAttribute('data-dshtr-plugin', key);
+        else child.removeAttribute('data-dshtr-plugin');
       }
     }
     document.addEventListener(
       'click',
       (e) => {
-        if (!NAV_ITEM_SELECTOR || !e.target || !e.target.closest) return;
-        const nav = e.target.closest(NAV_ITEM_SELECTOR);
-        if (nav) markScopeFor(nav);
+        if (!e.target || !e.target.closest) return;
+        if (!e.target.closest(NAV_LIST_SELECTOR)) return;
+        setTimeout(() => {
+          for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) markActiveScope(list);
+        }, 80);
       },
       true,
     );
