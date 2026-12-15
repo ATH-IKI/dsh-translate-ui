@@ -663,7 +663,7 @@ window.__ModuleLoader__.load({
       if (SECTION_ALIASES[raw]) return SECTION_ALIASES[raw];
       if (raw.indexOf('ajustes preestablecidos') === 0) return 'agent-presets';
       const slug = raw.replace(/[^a-z0-9ñ ]/g, '').trim().replace(/\s+/g, '-').slice(0, 48);
-      return slug || 'anon';
+      return slug; // vacio = sin etiqueta: no se planta pastilla
     }
 
     const pillStyle = (mode) =>
@@ -711,7 +711,7 @@ window.__ModuleLoader__.load({
         for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) {
           for (const btn of list.querySelectorAll(':scope > button')) {
             let key = btn.dataset.dshtrNavKey;
-            if (!key) {
+            if (!key || key === 'anon') {
               key = navKeyFor(btn);
               if (key.length < 2) continue;
               btn.dataset.dshtrNavKey = key;
