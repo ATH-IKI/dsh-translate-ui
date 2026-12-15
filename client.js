@@ -676,6 +676,7 @@ window.__ModuleLoader__.load({
       const build = (tag) => {
         try {
           const hosts = document.querySelectorAll('[data-dshtr-plugin="' + key + '"]');
+          const allmarks = document.querySelectorAll('[data-dshtr-plugin]').length;
           let txt = 0;
           let cjk = 0;
           let lat = 0;
@@ -701,7 +702,8 @@ window.__ModuleLoader__.load({
           }
           return (
             tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'on') + ' ' + revertStat +
-            ' hosts=' + hosts.length + ' txt=' + txt + ' memo=' + memo + ' cjk=' + cjk + ' lat=' + lat +
+            ' hosts=' + hosts.length + ' allmarks=' + allmarks + ' fab=' + (fabEl ? 1 : 0) +
+            ' txt=' + txt + ' memo=' + memo + ' cjk=' + cjk + ' lat=' + lat +
             ' polFor=' + pol + ' ej="' + ej.slice(1) + '"'
           );
         } catch (e) {
