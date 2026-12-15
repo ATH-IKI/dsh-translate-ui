@@ -293,6 +293,12 @@ window.__ModuleLoader__.load({
     const pending = new Set(); // nodos de texto esperando traducción
     const attrPending = []; // { el, attr, text, src } esperando traducción
     let sweeping = false;
+    let drainGen = 0; // cada cambio de politica invalida colas y aterrizajes en vuelo
+    function cancelQueues() {
+      drainGen++;
+      pending.clear();
+      attrPending.length = 0;
+    }
 
     const ATTRS = ['placeholder', 'title', 'aria-label'];
 
@@ -321,10 +327,12 @@ window.__ModuleLoader__.load({
     }
 
     async function drainAttrs() {
+      const gen = drainGen;
       const batch = attrPending.splice(0, 200);
       const runOne = async ({ el, attr, text, src }) => {
         try {
           const out = await translateText(text, src);
+          if (gen !== drainGen) return; // politica cambio durante el await: no aterrizar
           if (out && out !== text && el.getAttribute(attr) === text) {
             const m = attrMemo.get(el) || {};
             m[attr] = { src, out };
@@ -337,15 +345,18 @@ window.__ModuleLoader__.load({
       };
       for (let i = 0; i < batch.length; i += 4) {
         await Promise.all(batch.slice(i, i + 4).map(runOne));
+        if (gen !== drainGen) return; // politica cambio: tirar resto del lote
       }
       if (attrPending.length) scheduleSweep(500);
     }
 
     async function drainQueue() {
+      const gen = drainGen;
       const queue = [...pending];
       pending.clear();
       const batch = queue.slice(0, 300); // techo por pasada
       for (const node of batch) {
+        if (gen !== drainGen) return; // cola vieja: tirar
         const src = detectFor(node.nodeValue || '', node.parentElement);
         const text = node.nodeValue || '';
         if (!src || text.length > MAX_LEN) {
@@ -354,6 +365,7 @@ window.__ModuleLoader__.load({
         }
         try {
           const out = await translateText(text, src);
+          if (gen !== drainGen) return; // nos revertieron mientras esperabamos: no aterrizar zombie
           if (out && out !== text && (node.nodeValue || '') === text) {
             nodeMemo.set(node, { src, out });
             node.nodeValue = out;
@@ -556,6 +568,7 @@ window.__ModuleLoader__.load({
         writeLS(LS_ON, false);
         pushSettings();
         observer.disconnect();
+        cancelQueues();
         revertAll();
         return 'Traductor desactivado (originales restaurados al instante)';
       },
@@ -683,6 +696,7 @@ window.__ModuleLoader__.load({
     }
     function doneClear() {
       // revert completo + reevaluacion total de todo lo visible
+      cancelQueues();
       revertAll();
       done = new WeakSet();
       sweep(document.body);
