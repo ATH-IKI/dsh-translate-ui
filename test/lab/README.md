@@ -36,3 +36,10 @@ reemplaza el panel entero (marcador incluido). v0.4.1: el walker juzga el
 ingles recien restaurado sin escudo y lo re-traduce (zombie). v0.4.2: 3/3
 PASS - plantPills abre el barrido, marcadores pegajosos, guard en el aterrizaje.
 
+
+## Escenario 4 (lab4.test.js): tormenta de mutaciones (streaming)
+
+Nodos nuevos cada 100ms con una frase marcada esperando traduccion. El
+debounce puro del barrido se re-programaba eternamente: v0.4.2 FAIL en
+tormenta / PASS al cesar. v0.4.3 (antidepresion, max 2s sin barrido): 2/2 PASS.
+

@@ -441,13 +441,21 @@ window.__ModuleLoader__.load({
     }
 
     let sweepTimer = null;
+    let lastSweepAt = 0;
     function scheduleSweep(delay) {
       if (!settings.on) return;
+      let wait = delay || 300;
+      // Antidepresion: una racha de mutaciones (chat en streaming, spinner de
+      // sesiones re-renderizandose) re-programaba el debounce eternamente y el
+      // barrido nunca corria: el boton "fallaba" porque nada se traducia.
+      // Ningun barrido espera mas de 2s desde el anterior.
+      if (Date.now() - lastSweepAt > 2000) wait = 0;
       if (sweepTimer) clearTimeout(sweepTimer);
       sweepTimer = setTimeout(() => {
         sweepTimer = null;
+        lastSweepAt = Date.now();
         sweep(document.body);
-      }, delay || 300);
+      }, wait);
     }
 
     const observer = new MutationObserver((mutations) => {
