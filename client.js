@@ -581,6 +581,7 @@ window.__ModuleLoader__.load({
         pushSettings();
         start();
         doneClear();
+        syncFab(); // y la pastilla maestra vuelve si el Config esta abierto
         return 'Traductor activado';
       },
       off() {
@@ -590,6 +591,7 @@ window.__ModuleLoader__.load({
         observer.disconnect();
         cancelQueues();
         revertAll();
+        syncFab(); // con el barrido en coma, la pastilla maestra se jubila a si misma
         return 'Traductor desactivado (originales restaurados al instante)';
       },
       engine(name) {
@@ -1025,10 +1027,12 @@ window.__ModuleLoader__.load({
         /* sin server: localStorage manda, todo sigue igual que en v0.1 */
       }
       start();
-      // Latido de consistencia eventual: marcadores, pastillas y nodos con
-      // politica inconclusa se re-evaluan siempre, haya o no mutaciones.
+      // Latidos de consistencia eventual (independientes del ON): nodos y
+      // marcadores se re-evaluan aunque nadie mute, y la pastilla maestra vive
+      // solo dentro de Configuracion inclusive con el traductor apagado.
       setInterval(() => {
         if (settings.on) scheduleSweep(0);
+        syncFab();
       }, 5000);
     })();
 

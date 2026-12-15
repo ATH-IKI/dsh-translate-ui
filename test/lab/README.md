@@ -51,3 +51,11 @@ marcaba procesado para siempre y el ON nunca lo traducia (boton no hace nada).
 v0.4.3 FAIL / v0.4.4 PASS: el walker ya no quema; done solo con politica concluyente,
 marcado solo si cambia (+barrido), y latido de 5s como red de consistencia.
 
+
+## Escenario 6 (lab6.test.js): FAB huerfana con la maestra apagada
+
+off() congela observer y barridos; si se cierra Config despues, nada llama a
+syncFab y la pastilla ES queda en la esquina para siempre (el estado on:false de
+ellas). v0.4.4 FAIL paso 3 / v0.4.5 4/4: on/off llaman syncFab y el latido de 5s
+sincroniza la pastilla sin importar el estado del ON.
+
