@@ -59,3 +59,11 @@ syncFab y la pastilla ES queda en la esquina para siempre (el estado on:false de
 ellas). v0.4.4 FAIL paso 3 / v0.4.5 4/4: on/off llaman syncFab y el latido de 5s
 sincroniza la pastilla sin importar el estado del ON.
 
+
+## Escenario 7 (lab7.test.js): ensayo general del ritual de ella
+
+Una pagina, siete actos en orden real de uso: abrir Config (traduce+FAB), clic
+FAB OFF (restaura), clic FAB ON (retraduce), plugin OFF, re-render React (sin
+zombie), plugin ON, y FAB OFF + cerrar Config (la pastilla muere). v0.4.5: 7/7.
+Es la apuesta: si esto pasa en una pagina, su prueba real pasa igual.
+
