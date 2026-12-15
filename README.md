@@ -16,12 +16,21 @@ esto cubre a los que aún no tienen español (o inglés).
 - Es **idempotente**: el texto español ya no coincide con el patrón de origen, así que nunca
   se retraduce. Si la interfaz se re-renderiza, el original se reaplica desde caché sin
   volver a la red.
+- **Caché durable en el servidor local** (`~/.dsh/dsh-translate-ui/cache.json`, v0.2.0): la GUI
+  cambia de puerto en cada sesión y `localStorage` muere con el origen — ahora las traducciones
+  sobreviven reinicios y se comparten entre sesiones (localStorage queda como espejo de
+  emergencia). Estado del toggle en `state.json`.
+- Convive con [dsh-market-es](https://github.com/ATH-IKI/dsh-market-es): respeta
+  `[data-dshme-es]` y nunca repasa lo que ese plugin ya tradujo.
 - Respeta `script`, `style`, `textarea`, `pre`, `code` y `svg` — nunca toca
   editores de código, terminales ni campos de entrada (solo sus `placeholder`/`title`/`aria-label`).
   Los menús desplegables nativos (`<select>`) **sí** se traducen: solo cambian las
   etiquetas visibles de las opciones; el `value` interno del control no se toca.
 
-## Control por consola del navegador (F12)
+## Control
+
+**Pastilla flotante «ES»** (abajo a la derecha, v0.2.0): un clic enciende/apaga; su
+tooltip muestra el tamaño de la caché. Y para power-users, la consola del navegador (F12):
 
 ```js
 dshTranslate.status()               // estado actual y entradas en caché

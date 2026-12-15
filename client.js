@@ -40,6 +40,23 @@ window.__ModuleLoader__.load({
       }
     };
 
+    // El servidor local (index.js) es la memoria durable: la GUI cambia de
+    // puerto cada sesion y localStorage muere con el origen. localStorage se
+    // conserva como espejo de emergencia si el server no contesta.
+    const api = (p) => new URL(String(p).replace(/^\/+/, ''), document.baseURI).pathname;
+    const BRIDGE = api('dsh-translate-ui/bridge');
+    const pushSettings = () => {
+      try {
+        fetch(BRIDGE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ settings: { on: settings.on, engine: settings.engine, english: settings.english } }),
+        }).catch(() => {});
+      } catch {
+        /* server caido: LS manda */
+      }
+    };
+
     const settings = {
       on: readLS(LS_ON, true),
       engine: readLS(LS_ENG, 'auto'), // auto | ms | gtx | mymemory
@@ -66,7 +83,7 @@ window.__ModuleLoader__.load({
     // Nota: los <select> SÍ se traducen (solo sus etiquetas <option>; el valor
     // interno del control es el atributo `value`, que nunca tocamos).
     const SKIP_SELECTOR =
-      'script,style,textarea,pre,code,noscript,iframe,svg,[data-dsh-no-translate]';
+      'script,style,textarea,pre,code,noscript,iframe,svg,[data-dsh-no-translate],[data-dshme-es]';
     const MAX_LEN = 500;
 
     /* ------------------------------------------------------------------ *
@@ -80,21 +97,35 @@ window.__ModuleLoader__.load({
         return new Map();
       }
     })();
+    const dirty = new Map(); // claves nuevas desde el ultimo flush → puente al server
     let saveTimer = null;
     const scheduleSave = () => {
       if (saveTimer) return;
       saveTimer = setTimeout(() => {
         saveTimer = null;
-        if (cache.size > 3000) {
-          // recorte simple por orden de inserción
+        if (cache.size > 30000) {
+          // recorte simple por orden de inserción (y el server lo poda igual)
           let i = 0;
           for (const k of cache.keys()) {
-            if (i++ >= 1000) break;
+            if (i++ >= 10000) break;
             cache.delete(k);
           }
         }
         writeLS(LS_CACHE, Object.fromEntries(cache));
-      }, 2000);
+        if (dirty.size) {
+          const patch = Object.fromEntries(dirty);
+          dirty.clear();
+          try {
+            fetch(BRIDGE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ cachePatch: patch }),
+            }).catch(() => {});
+          } catch {
+            /* server caido: el espejo LS ya lo guarda */
+          }
+        }
+      }, 3000);
     };
 
     /* ------------------------------------------------------------------ *
@@ -198,6 +229,7 @@ window.__ModuleLoader__.load({
           let out = await runEngine(eng, text, src);
           out = polishLabel(text, out);
           cache.set(key, out);
+          dirty.set(key, out);
           scheduleSave();
           return out;
         } catch (e) {
@@ -397,12 +429,14 @@ window.__ModuleLoader__.load({
       on() {
         settings.on = true;
         writeLS(LS_ON, true);
+        pushSettings();
         start();
         return 'Traductor activado';
       },
       off() {
         settings.on = false;
         writeLS(LS_ON, false);
+        pushSettings();
         observer.disconnect();
         return 'Traductor desactivado (recarga para ver los textos originales)';
       },
@@ -410,17 +444,28 @@ window.__ModuleLoader__.load({
         if (!ENGINE_ORDER[name]) return 'Motores: auto | ms | gtx | mymemory';
         settings.engine = name;
         writeLS(LS_ENG, name);
+        pushSettings();
         return 'Motor: ' + name;
       },
       includeEnglish(flag) {
         settings.english = !!flag;
         writeLS(LS_EN, settings.english);
+        pushSettings();
         doneClear();
         return 'Traducir texto latino (inglés u otros): ' + (settings.english ? 'sí' : 'no');
       },
       clear() {
         cache.clear();
         writeLS(LS_CACHE, {});
+        try {
+          fetch(BRIDGE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ clearCache: true }),
+          }).catch(() => {});
+        } catch {
+          /* server caido */
+        }
         doneClear();
         return 'Caché vaciada';
       },
@@ -431,7 +476,71 @@ window.__ModuleLoader__.load({
       sweep(document.body);
     }
 
-    start();
+    /* ------------------------------------------------------------------ *
+     * Pastilla flotante ON/OFF (sin F12) + arranque sincronizado con el server
+     * ------------------------------------------------------------------ */
+
+    function makeFab() {
+      try {
+        const fab = document.createElement('button');
+        fab.type = 'button';
+        fab.setAttribute('data-dsh-no-translate', 'true');
+        fab.textContent = 'ES';
+        const paint = () => {
+          const on = settings.on;
+          fab.style.cssText =
+            'position:fixed;bottom:16px;right:16px;z-index:2147483000;padding:7px 12px;border:none;' +
+            'border-radius:999px;font:700 12px/1 system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;' +
+            'opacity:.88;transition:opacity .15s;' +
+            'background:' + (on ? 'var(--dsw-alias-brand-primary, #4f8cc9)' : '#555a63') + ';color:#fff;' +
+            'box-shadow:0 2px 10px rgba(0,0,0,.35)';
+          fab.title =
+            'Traductor de plugins: ' + (on ? 'ON' : 'OFF') + ' — ' + cache.size + ' traducciones en cache' +
+            (settings.english ? ' (modo ingles incluido)' : '');
+        };
+        fab.addEventListener('click', () => {
+          if (settings.on) window.dshTranslate.off();
+          else window.dshTranslate.on();
+          paint();
+        });
+        fab.addEventListener('mouseenter', () => (fab.style.opacity = '1'));
+        fab.addEventListener('mouseleave', () => (fab.style.opacity = '.88'));
+        paint();
+        document.body.appendChild(fab);
+      } catch {
+        /* DOM hostil: la API de consola sigue viva */
+      }
+    }
+
+    (async () => {
+      try {
+        const res = await Promise.race([
+          fetch(BRIDGE).then((r) => (r.ok ? r.json() : null)),
+          new Promise((r) => setTimeout(r, 2500, null)),
+        ]);
+        if (res && typeof res === 'object') {
+          if (res.settings && typeof res.settings === 'object') {
+            // el servidor manda (es la verdad durable entre sesiones)
+            if (typeof res.settings.on === 'boolean') settings.on = res.settings.on;
+            if (ENGINE_ORDER[res.settings.engine]) settings.engine = res.settings.engine;
+            if (typeof res.settings.english === 'boolean') settings.english = res.settings.english;
+          }
+          if (res.cache && typeof res.cache === 'object') {
+            for (const k in res.cache) {
+              if (typeof res.cache[k] === 'string' && typeof cache.get(k) !== 'string') cache.set(k, res.cache[k]);
+            }
+            // lo local que el server no conozca se le envia de regalo
+            for (const [k, v] of cache) if (typeof res.cache[k] !== 'string') dirty.set(k, v);
+            if (dirty.size) scheduleSave();
+          }
+        }
+      } catch {
+        /* sin server: localStorage manda, todo sigue igual que en v0.1 */
+      }
+      start();
+      makeFab();
+    })();
+
     return { NS };
   },
 });

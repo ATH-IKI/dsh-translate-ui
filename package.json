@@ -1,6 +1,6 @@
 {
   "name": "dsh-translate-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Traductor de plugins: overlay que traduce al español la interfaz de otros plugins (chino, japonés, coreano… u opcionalmente inglés) sin tocar su código. Motores gratuitos con caché.",
   "license": "MIT",
