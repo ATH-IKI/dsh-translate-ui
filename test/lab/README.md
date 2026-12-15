@@ -1,4 +1,4 @@
-# Regression Lab (Chromium real, sin red)
+﻿# Regression Lab (Chromium real, sin red)
 
 Prueba E2E del revert del traductor sin tocar la app de nadie. Caza condiciones de
 carrera y bugs de memo que la inspeccion de codigo no ve.
@@ -21,3 +21,10 @@ Linea base historica:
 | v0.3.8  | FAIL (persiste el ES) | el observer borraba el nodeMemo en nuestras propias escrituras |
 | v0.3.9  | FAIL (escribe `zh`)   | memo guardaba src=codigo de idioma, no el texto original |
 | v0.4.0  | ALL PASS              | memo={src:texto, lang, out}; guard de escritura propia |
+
+## Escenario 2 (lab2.test.js): replica de la queja original
+
+Panel marcado data-dshtr-plugin=claude-style con texto ingles y CJK, clic gris via
+plugin(name,'off') y carrera on->off a 60 ms. v0.3.8: FAIL restaura (basura).
+v0.4.0: 3/3 PASS con originales exactos.
+
