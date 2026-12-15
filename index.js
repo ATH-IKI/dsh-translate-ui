@@ -75,6 +75,9 @@ export function apply(ctx) {
     if (typeof state.on !== 'boolean') state.on = true;
     if (!ENGINES.has(state.engine)) state.engine = 'auto';
     if (typeof state.english !== 'boolean') state.english = false;
+    // Política por plugin (v0.3): clave = etiqueta visible → 'on' (traducir todo,
+    // inglés incluido) | 'off' (intocable). Sin clave = conducta global.
+    if (!state.plugins || typeof state.plugins !== 'object' || Array.isArray(state.plugins)) state.plugins = {};
     globalThis[STATE_SYM] = state;
 
     const readBody = async (request, cap) => {
@@ -90,6 +93,7 @@ export function apply(ctx) {
 
     const snapshot = () => JSON.stringify({
       settings: { on: state.on, engine: state.engine, english: state.english },
+      plugins: state.plugins,
       cache,
     });
 
@@ -116,7 +120,36 @@ export function apply(ctx) {
           }
           if (ENGINES.has(s.engine)) state.engine = s.engine;
           if (typeof s.english === 'boolean') state.english = s.english;
-          scheduleWrite(STATE_FILE, { on: state.on, engine: state.engine, english: state.english });
+          scheduleWrite(STATE_FILE, { on: state.on, engine: state.engine, english: state.english, plugins: state.plugins });
+        }
+        if (body.plugins && typeof body.plugins === 'object' && !Array.isArray(body.plugins)) {
+          let changed = false;
+          // SYNC COMPLETO: el cliente manda todo su mapa; lo que falte aqui se borra.
+          for (const k of Object.keys(state.plugins)) {
+            if (!(k in body.plugins)) {
+              delete state.plugins[k];
+              changed = true;
+            }
+          }
+          for (const k in body.plugins) {
+            const v = body.plugins[k];
+            if (k.length > 60) continue;
+            if (v === 'on' || v === 'off') {
+              if (state.plugins[k] !== v) {
+                state.plugins[k] = v;
+                changed = true;
+              }
+            } else if (v === null || v === '') {
+              if (k in state.plugins) {
+                delete state.plugins[k];
+                changed = true;
+              }
+            }
+          }
+          if (changed) {
+            scheduleWrite(STATE_FILE, { on: state.on, engine: state.engine, english: state.english, plugins: state.plugins });
+            log(logger, 'info', 'politicas por plugin: ' + JSON.stringify(state.plugins));
+          }
         }
         const patch = body.cachePatch;
         if (patch && typeof patch === 'object' && !Array.isArray(patch)) {

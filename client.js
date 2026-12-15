@@ -64,6 +64,33 @@ window.__ModuleLoader__.load({
     };
 
     /* ------------------------------------------------------------------ *
+     * v0.3 — política por plugin (verdad en el server, mapa en memoria)
+     *   'on'  → traducir TODO ese plugin, inglés incluido
+     *   'off' → intocable; 'ausente' → conducta global
+     * El DOM del panel se marca con data-dshtr-plugin="<clave>" y policyFor()
+     * consulta el ancestro marcado al decidir cada texto.
+     * ------------------------------------------------------------------ */
+
+    const plugins = new Map();
+    const pushPlugins = () => {
+      try {
+        fetch(BRIDGE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ plugins: Object.fromEntries(plugins) }),
+        }).catch(() => {});
+      } catch {
+        /* server caido: la sesión sigue con lo que hay */
+      }
+    };
+    const policyFor = (el) => {
+      const host = el && el.closest ? el.closest('[data-dshtr-plugin]') : null;
+      if (!host) return null;
+      const pol = plugins.get(host.getAttribute('data-dshtr-plugin'));
+      return pol === 'on' ? 'full' : pol === 'off' ? 'never' : null;
+    };
+
+    /* ------------------------------------------------------------------ *
      * Detección de idioma de origen
      * ------------------------------------------------------------------ */
 
@@ -77,6 +104,16 @@ window.__ModuleLoader__.load({
       // Modo beta: texto latino. Excluyamos lo claramente español (¿ ¡ ñ) para
       // no retraducuir nuestra propia salida ni textos ya en español.
       if (settings.english && LATIN_RE.test(text) && !/[¿¡ñÑ]/.test(text)) return 'en';
+      return null;
+    };
+
+    // Detección con política del plugin dueño del nodo (v0.3).
+    const detectFor = (text, el) => {
+      const pol = policyFor(el);
+      if (pol === 'never') return null;
+      const src = detect(text);
+      if (src) return src;
+      if (pol === 'full' && LATIN_RE.test(text) && /[A-Za-z]{3}/.test(text) && !/[¿¡ñÑ]/.test(text)) return 'en';
       return null;
     };
 
@@ -303,7 +340,7 @@ window.__ModuleLoader__.load({
       pending.clear();
       const batch = queue.slice(0, 300); // techo por pasada
       for (const node of batch) {
-        const src = detect(node.nodeValue || '');
+        const src = detectFor(node.nodeValue || '', node.parentElement);
         const text = node.nodeValue || '';
         if (!src || text.length > MAX_LEN) {
           done.add(node);
@@ -346,7 +383,7 @@ window.__ModuleLoader__.load({
           continue;
         }
         if (current.length > MAX_LEN || current.length < 2) continue;
-        const src = detect(current);
+        const src = detectFor(current, el);
         if (!src) continue;
         attrPending.push({ el, attr, text: current, src });
       }
@@ -368,6 +405,7 @@ window.__ModuleLoader__.load({
             sweepAttributes(node);
           }
         }
+        plantPills();
       } finally {
         sweeping = false;
         scheduleDrain();
@@ -454,6 +492,15 @@ window.__ModuleLoader__.load({
         doneClear();
         return 'Traducir texto latino (inglés u otros): ' + (settings.english ? 'sí' : 'no');
       },
+      plugin(name, mode) {
+        const key = String(name || '').trim().slice(0, 60);
+        if (!key) return 'Uso: dshTranslate.plugin("Stickers", "on" | "off" | "reset")';
+        if (mode === 'on' || mode === 'off') plugins.set(key, mode);
+        else plugins.delete(key);
+        pushPlugins();
+        doneClear();
+        return 'Plugin «' + key + '»: ' + (plugins.get(key) || 'global');
+      },
       clear() {
         cache.clear();
         writeLS(LS_CACHE, {});
@@ -475,6 +522,89 @@ window.__ModuleLoader__.load({
       // fuerza una reevaluación completa de todo lo visible
       sweep(document.body);
     }
+
+    /* ------------------------------------------------------------------ *
+     * Pastillas por plugin (v0.3) — motor listo; falta UN selector:
+     * NAV_ITEM_SELECTOR se calibra cuando llegue el outerHTML de la barra.
+     * Mientras sea null, nada del plantado corre (cero riesgo).
+     * ------------------------------------------------------------------ */
+
+    const NAV_ITEM_SELECTOR = null; // calibrar con el DOM real de Configuración
+
+    const pillStyle = (mode) =>
+      'margin-left:8px;padding:2px 7px;border-radius:999px;font:700 9px/1.4 system-ui,sans-serif;' +
+      'cursor:pointer;vertical-align:middle;letter-spacing:.4px;' +
+      (mode === 'on'
+        ? 'background:var(--dsw-alias-brand-primary, #4f8cc9);color:#fff;border:1px solid transparent;'
+        : mode === 'off'
+          ? 'background:#555a63;color:#ddd;border:1px solid transparent;'
+          : 'background:rgba(255,255,255,.06);color:#9a9aa4;border:1px solid rgba(255,255,255,.18);');
+
+    function ensurePill(navEl, key) {
+      navEl.dataset.dshtrKey = key;
+      const old = navEl.querySelector(':scope > .dshtr-pill');
+      if (old) return;
+      const pill = document.createElement('button');
+      pill.className = 'dshtr-pill';
+      pill.type = 'button';
+      pill.setAttribute('data-dsh-no-translate', 'true');
+      pill.textContent = 'ES';
+      const paint = () => {
+        const mode = plugins.get(key);
+        pill.style.cssText = pillStyle(mode);
+        pill.title =
+          'Traductor de este plugin: ' +
+          (mode === 'on' ? 'ON (incluye inglés) — clic: OFF' : mode === 'off' ? 'OFF — clic: global' : 'global — clic: ON');
+      };
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const cur = plugins.get(key);
+        if (cur === undefined) plugins.set(key, 'on');
+        else if (cur === 'on') plugins.set(key, 'off');
+        else plugins.delete(key);
+        pushPlugins();
+        paint();
+        doneClear();
+      });
+      navEl.appendChild(pill);
+      paint();
+    }
+
+    function plantPills() {
+      if (!NAV_ITEM_SELECTOR) return;
+      try {
+        for (const el of document.querySelectorAll(NAV_ITEM_SELECTOR)) {
+          const key = String(el.dataset.dshtrKey || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+          if (key.length >= 2) ensurePill(el, key);
+        }
+      } catch {
+        /* DOM inesperado: los pills solo son decoración del motor */
+      }
+    }
+
+    // Marca el panel de contenido actual con la clave del item activo.
+    // SECTION_HOOK devuelve la raiz del panel; calibrar junto al selector.
+    const SECTION_HOOK = null; // function (navEl) => panelRoot | null
+    function markScopeFor(navEl) {
+      if (!SECTION_HOOK || !navEl) return;
+      try {
+        const panel = SECTION_HOOK(navEl);
+        const key = navEl.dataset.dshtrKey;
+        if (panel && key) panel.setAttribute('data-dshtr-plugin', key);
+      } catch {
+        /* sin scope: la politica espera a la siguiente pasada */
+      }
+    }
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (!NAV_ITEM_SELECTOR || !e.target || !e.target.closest) return;
+        const nav = e.target.closest(NAV_ITEM_SELECTOR);
+        if (nav) markScopeFor(nav);
+      },
+      true,
+    );
 
     /* ------------------------------------------------------------------ *
      * Pastilla flotante ON/OFF (sin F12) + arranque sincronizado con el server
@@ -524,6 +654,10 @@ window.__ModuleLoader__.load({
             if (typeof res.settings.on === 'boolean') settings.on = res.settings.on;
             if (ENGINE_ORDER[res.settings.engine]) settings.engine = res.settings.engine;
             if (typeof res.settings.english === 'boolean') settings.english = res.settings.english;
+          }
+          if (res.plugins && typeof res.plugins === 'object') {
+            plugins.clear();
+            for (const k in res.plugins) if (res.plugins[k] === 'on' || res.plugins[k] === 'off') plugins.set(k, res.plugins[k]);
           }
           if (res.cache && typeof res.cache === 'object') {
             for (const k in res.cache) {
