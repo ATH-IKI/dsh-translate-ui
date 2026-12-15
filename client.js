@@ -74,10 +74,14 @@ window.__ModuleLoader__.load({
     const plugins = new Map();
     const pushPlugins = () => {
       try {
+        // Purge sin fantasmas: ni 'anon' ni claves nativas viajan al server,
+        // y el sync completo las borra de state.json.
+        const clean = {};
+        for (const [k, v] of plugins) if (k && k !== 'anon' && !CORE_SECTION_KEYS.has(k)) clean[k] = v;
         fetch(BRIDGE, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ plugins: Object.fromEntries(plugins) }),
+          body: JSON.stringify({ plugins: clean }),
         }).catch(() => {});
       } catch {
         /* server caido: la sesión sigue con lo que hay */
@@ -594,8 +598,33 @@ window.__ModuleLoader__.load({
       },
     };
 
+    // Restaura TODO texto traducido a su original (el original vive en
+    // nodeMemo.src). Cualquier cambio de politica —pastilla o consola— pasa
+    // por aqui: revert real-time y el sweep re-decide con la verdad nueva.
+    function revertAll() {
+      try {
+        const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const memo = nodeMemo.get(n);
+          if (memo && (n.nodeValue || '') === memo.out) n.nodeValue = memo.src;
+          nodeMemo.delete(n);
+        }
+        const ew = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+        for (let el = ew.nextNode(); el; el = ew.nextNode()) {
+          const m = attrMemo.get(el);
+          if (!m) continue;
+          for (const attr of Object.keys(m)) {
+            if (el.getAttribute(attr) === m[attr].out) el.setAttribute(attr, m[attr].src);
+            delete m[attr];
+          }
+        }
+      } catch {
+        /* restauracion best-effort: el sweep ordena */
+      }
+    }
     function doneClear() {
-      // fuerza una reevaluación completa de todo lo visible
+      // revert completo + reevaluacion total de todo lo visible
+      revertAll();
       done = new WeakSet();
       sweep(document.body);
     }
@@ -702,7 +731,7 @@ window.__ModuleLoader__.load({
         else if (cur === 'on') plugins.set(key, 'off');
         else plugins.delete(key);
         pushPlugins();
-        revertScope(key);
+        doneClear();
         paint();
       });
       navEl.appendChild(pill);
@@ -773,22 +802,32 @@ window.__ModuleLoader__.load({
         scopeReport('sin-body navW=' + Math.round(navW));
         return;
       }
-      const navCol = navColumnOf(list, body);
       let key = '';
       const cur = list.querySelector('[aria-current="true"]');
       if (cur) key = cur.dataset.dshtrNavKey || '';
+      // Contenido real = hijo CLARAMENTE mas ancho que el nav (>=1.5x) con
+      // sustancia interactiva. Lo angosto (navTitle, cabeceras de marca)
+      // jamas se marca, y la columna del nav tampoco (contiene al list).
       for (const child of body.children) {
-        if (child === navCol) continue;
-        if (key) child.setAttribute('data-dshtr-plugin', key);
-        else child.removeAttribute('data-dshtr-plugin');
+        if (child.contains(list)) {
+          child.removeAttribute('data-dshtr-plugin');
+          continue;
+        }
+        const w = child.getBoundingClientRect().width;
+        const meat = child.querySelector('button, input, select, textarea') || child.textContent.length > 30;
+        if (w >= navW * 1.5 && meat) {
+          if (key) child.setAttribute('data-dshtr-plugin', key);
+          else child.removeAttribute('data-dshtr-plugin');
+        } else {
+          child.removeAttribute('data-dshtr-plugin');
+        }
       }
       scopeReport(
         'key=' + (key || '(inactivo)') +
         ' body=' + String(body.className).slice(0, 60) + ' w=' + Math.round(body.getBoundingClientRect().width) +
-        ' navCol=' + String(navCol.className).slice(0, 40) +
         ' marcados=[' +
         [...body.children]
-          .filter((c) => c !== navCol)
+          .filter((c) => c.hasAttribute('data-dshtr-plugin'))
           .map((c) => c.tagName + '{' + String(c.className).slice(0, 30) + '} w' + Math.round(c.getBoundingClientRect().width))
           .join(' | ') +
         ']',
