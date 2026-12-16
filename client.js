@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-translate-ui';
     // Version impresa en cada evento de la caja negra y en status(): imposible
     // confundir ya que binario corre la app (leiamos v0.4.0 sin saberlo).
-    const VERSION = '0.4.8';
+    const VERSION = '0.4.9';
     const LS_ON = NS + '.on';
     const LS_ENG = NS + '.engine';
     const LS_EN = NS + '.english';
