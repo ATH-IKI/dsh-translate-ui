@@ -7,6 +7,7 @@ window.__T8 = 'RUNNING';
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const res = [];
   if (!window.dshTranslate) { window.__T8 = 'NOAPI'; return; }
+  window.dshTranslate.on(); // autonivel: cada ensayo fija SUS condiciones (la maestra puede venir OFF del espejo LS)
   const host = document.createElement('div');
   host.setAttribute('data-dshtr-plugin', 'claude-style');
   host.style.cssText = 'width:480px';
