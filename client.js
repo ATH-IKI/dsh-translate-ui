@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-translate-ui';
     // Version impresa en cada evento de la caja negra y en status(): imposible
     // confundir ya que binario corre la app (leiamos v0.4.0 sin saberlo).
-    const VERSION = '0.4.9';
+    const VERSION = '0.5.0';
     const LS_ON = NS + '.on';
     const LS_ENG = NS + '.engine';
     const LS_EN = NS + '.english';
@@ -870,6 +870,7 @@ window.__ModuleLoader__.load({
         syncFab();
         for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) {
           for (const btn of list.querySelectorAll(':scope > button')) {
+            if (btn.dataset.dshtrMaster) continue; // la fila maestra jams se auto-pastillea
             let key = btn.dataset.dshtrNavKey;
             if (!key || key === 'anon') {
               key = navKeyFor(btn);
@@ -978,52 +979,77 @@ window.__ModuleLoader__.load({
     );
 
     /* ------------------------------------------------------------------ *
-     * Pastilla flotante ON/OFF (sin F12) + arranque sincronizado con el server
+     * Control maestro ON/OFF (v0.5.0): fila «Traductor ES» DENTRO del nav
+     * de Configuracion, debajo de la ultima seccion, con badge ES igual
+     * que las filas de plugin (pedido estetic de ella, 19:37). Jubila la
+     * pastilla flotante del rincon. fabEl/ syncFab conservan el nombre: el
+     * campo fab= de la caja negra ahora cuenta esta fila.
      * ------------------------------------------------------------------ */
 
-    let fabEl = null;
-    function makeFab() {
-      try {
-        const fab = document.createElement('button');
-        fab.type = 'button';
-        fab.setAttribute('data-dsh-no-translate', 'true');
-        fab.textContent = 'ES';
-        const paint = () => {
-          const on = settings.on;
-          fab.style.cssText =
-            'position:fixed;bottom:16px;right:16px;z-index:2147483000;padding:7px 12px;border:none;' +
-            'border-radius:999px;font:700 12px/1 system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;' +
-            'opacity:.88;transition:opacity .15s;' +
-            'background:' + (on ? 'var(--dsw-alias-brand-primary, #4f8cc9)' : '#555a63') + ';color:#fff;' +
-            'box-shadow:0 2px 10px rgba(0,0,0,.35)';
-          fab.title =
-            'Traductor de plugins: ' + (on ? 'ON' : 'OFF') + ' — ' + cache.size + ' traducciones en cache' +
-            (settings.english ? ' (modo ingles incluido)' : '');
-        };
-        fab.addEventListener('click', () => {
-          if (settings.on) window.dshTranslate.off();
-          else window.dshTranslate.on();
-          paint();
-        });
-        fab.addEventListener('mouseenter', () => (fab.style.opacity = '1'));
-        fab.addEventListener('mouseleave', () => (fab.style.opacity = '.88'));
+    let fabEl = null; // fila maestra presente (o null)
+
+    function makeMasterRow(list) {
+      const template = [...list.querySelectorAll(':scope > button')].filter(
+        (b) => !b.dataset.dshtrMaster
+      ).pop();
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.dataset.dshtrMaster = '1';
+      row.dataset.dshtrNavKey = 'dshtr-master';
+      row.setAttribute('data-dsh-no-translate', 'true');
+      if (template) row.className = template.className;
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:10px;';
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.style.cssText = 'flex:0 0 auto;display:inline-flex;opacity:.85;';
+      icon.innerHTML =
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>' +
+        '<path d="M12 3c2.6 2.8 4 5.9 4 9s-1.4 6.2-4 9c-2.6-2.8-4-5.9-4-9s1.4-6.2 4-9z"/></svg>';
+      const label = document.createElement('span');
+      const tLab = template && template.querySelector('[class$="_navLabel"], [class*="navLabel"]');
+      if (tLab) label.className = tLab.className;
+      label.style.flex = '1';
+      label.textContent = 'Traductor ES';
+      const pill = document.createElement('span');
+      pill.className = 'dshtr-pill';
+      pill.textContent = 'ES';
+      pill.style.cssText = pillStyle(settings.on ? 'on' : 'off') + 'margin-left:auto;';
+      const paint = () => {
+        pill.style.cssText = pillStyle(settings.on ? 'on' : 'off') + 'margin-left:auto;';
+        row.title =
+          'Traductor de plugins: ' + (settings.on ? 'ON' : 'OFF') + ' — clic para alternar (' +
+          cache.size + ' traducciones en cache' + (settings.english ? ', modo ingles incluido' : '') + ')';
+      };
+      const toggle = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (settings.on) window.dshTranslate.off();
+        else window.dshTranslate.on();
         paint();
-        document.body.appendChild(fab);
-        fabEl = fab;
-      } catch {
-        /* DOM hostil: la API de consola sigue viva */
-      }
+      };
+      row.addEventListener('click', toggle);
+      row.append(icon, label, pill);
+      list.appendChild(row);
+      paint();
+      return row;
     }
 
-    // La pastilla maestra solo existe dentro de Configuracion (su nav esta
-    // presente): fuera no hay nada visible que gobernar y es ruido visual.
-    // plantPills corre en cada barrido: ahi se sincroniza.
+    // La fila maestra solo existe dentro de Configuracion (su nav esta
+    // presente); al cerrar el modal muere con el DOM. plantPills la
+    // resincroniza en cada barrido, igual que a las pastillas por plugin.
     function syncFab() {
-      const inside = !!document.querySelector(NAV_LIST_SELECTOR);
-      if (inside && !fabEl) makeFab();
-      else if (!inside && fabEl) {
-        fabEl.remove();
-        fabEl = null;
+      try {
+        let found = null;
+        for (const list of document.querySelectorAll(NAV_LIST_SELECTOR)) {
+          let row = list.querySelector(':scope > button[data-dshtr-master="1"]');
+          if (!row) row = makeMasterRow(list);
+          if (!found) found = row;
+        }
+        fabEl = found;
+      } catch {
+        /* DOM inesperado: la API de consola sigue gobernando */
       }
     }
 
