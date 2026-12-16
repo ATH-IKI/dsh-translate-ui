@@ -113,8 +113,14 @@ window.__ModuleLoader__.load({
       return null;
     };
 
+    // Las marcas son sagradas (autopsia del cache real: 'Claude => Claudio',
+    // 'DeepSeek => Busqueda profunda', 'Sodium => sodio'). Un nodo que es
+    // exactamente una marca jamas se traduce ni se envia al motor.
+    const BRAND_RE = /^(DeepSeek|Claude|Claude Code|Anthropic|OpenAI|ChatGPT|GPT[-\w]*|Gemini|GitHub|GitLab|Roblox|Sodium|Discord|YouTube|Twitch|Twitter|React|TypeScript|JavaScript|Node\.js|Python|Harness|DeepSeek Harness)$/i;
+
     // Detección con política del plugin dueño del nodo (v0.3).
     const detectFor = (text, el) => {
+      if (BRAND_RE.test((text || '').trim())) return null;
       const pol = policyFor(el);
       if (pol === 'never') return null;
       const src = detect(text);
@@ -1029,6 +1035,18 @@ window.__ModuleLoader__.load({
         /* sin server: localStorage manda, todo sigue igual que en v0.1 */
       }
       start();
+      // Purga de herencia: entradas envenenadas de epocas sin escudo de marcas
+      // ('Claude => Claudio'). Solo toca claves cuyo texto sea exactamente una
+      // marca; el resto del cache queda intacto. La basura viaja en el espejo
+      // de localStorage, asi que la purga corre en cada arranque.
+      try {
+        let purged = 0;
+        for (const [k, v] of [...cache]) {
+          const txt = k.slice(k.indexOf('|') + 1);
+          if (BRAND_RE.test(txt) || BRAND_RE.test(String(v).trim())) { cache.delete(k); purged++; }
+        }
+        if (purged) scheduleSave();
+      } catch { /* nunca bloquear el arranque */ }
       // Latidos de consistencia eventual (independientes del ON): nodos y
       // marcadores se re-evaluan aunque nadie mute, y la pastilla maestra vive
       // solo dentro de Configuracion inclusive con el traductor apagado.

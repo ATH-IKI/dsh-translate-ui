@@ -67,3 +67,8 @@ FAB OFF (restaura), clic FAB ON (retraduce), plugin OFF, re-render React (sin
 zombie), plugin ON, y FAB OFF + cerrar Config (la pastilla muere). v0.4.5: 7/7.
 Es la apuesta: si esto pasa en una pagina, su prueba real pasa igual.
 
+
+## Escenario 8 (lab8.test.js): escudo de marcas
+
+Autopsia del cache real de produccion: 'Claude => Claudio', 'DeepSeek =>'Busqueda profunda'. En un panel con politica full, un nodo que es exactamente una marcajno debe traducirse jamas. v0.4.7 BRAND_RE + purga de herencia al arrancar: 2/2.
+
