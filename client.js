@@ -1078,6 +1078,17 @@ window.__ModuleLoader__.load({
       }, 5000);
     })();
 
-    return { NS };
+    // Contrato de cliente (DSH 0.3.0-rc.2): la fabrica de __ModuleLoader__ debe
+    // devolver un plugin de cordis — funcion u objeto con apply(). En rc.1 el
+    // modulo pasaba como efecto secundario; rc.2 valida y rechazaba { NS } con
+    // «invalid plugin, expect function or object with an "apply" method».
+    // El overlay se auto-arranca arriba (IIFE); este apply es la mitad formal
+    // del contrato, sin efectos, e inyecta nada: no depende de slots ni locale.
+    return {
+      NS,
+      apply() {
+        /* el observador del DOM ya corre desde la fabrica */
+      },
+    };
   },
 });
