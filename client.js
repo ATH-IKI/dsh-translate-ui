@@ -19,6 +19,9 @@ window.__ModuleLoader__.load({
     'use strict';
 
     const NS = 'dsh-translate-ui';
+    // Version impresa en cada evento de la caja negra y en status(): imposible
+    // confundir ya que binario corre la app (leiamos v0.4.0 sin saberlo).
+    const VERSION = '0.4.8';
     const LS_ON = NS + '.on';
     const LS_ENG = NS + '.engine';
     const LS_EN = NS + '.english';
@@ -641,6 +644,25 @@ window.__ModuleLoader__.load({
         doneClear();
         return 'Caché vaciada';
       },
+      // Termometro de un vistazo: pega dshTranslate.status() en la consola y
+      // manda la foto. Cada campo dice donde esta el problema sin autopsia.
+      status() {
+        const pluginsArr = {};
+        for (const [k, v] of plugins) pluginsArr[k] = v;
+        return {
+          v: VERSION,
+          on: settings.on,
+          engine: settings.engine,
+          english: settings.english,
+          plugins: pluginsArr,
+          marks: document.querySelectorAll('[data-dshtr-plugin]').length,
+          pills: document.querySelectorAll('.dshtr-pill').length,
+          fab: !!fabEl,
+          insideConfig: !!document.querySelector(NAV_LIST_SELECTOR),
+          cache: cache.size,
+          lastRevert: revertStat,
+        };
+      },
     };
 
     // Restaura TODO texto traducido a su original (el original vive en
@@ -707,7 +729,7 @@ window.__ModuleLoader__.load({
             }
           }
           return (
-            tag + ' key=' + key + ' pol=' + (plugins.get(key) || 'on') + ' ' + revertStat +
+            tag + ' v=' + VERSION + ' key=' + key + ' pol=' + (plugins.get(key) || 'on') + ' ' + revertStat +
             ' hosts=' + hosts.length + ' allmarks=' + allmarks + ' fab=' + (fabEl ? 1 : 0) +
             ' txt=' + txt + ' memo=' + memo + ' cjk=' + cjk + ' lat=' + lat +
             ' polFor=' + pol + ' ej="' + ej.slice(1) + '"'
